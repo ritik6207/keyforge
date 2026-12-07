@@ -1,0 +1,78 @@
+<div class="tool-grid">
+  <section class="card" aria-label="Secret input">
+    <div class="row">
+      <h2>Secret Strength Checker</h2>
+      <button type="button" class="ghost small-btn" (click)="useGeneratedKey()">Use generated key</button>
+    </div>
+    <div class="row field-top">
+      <label class="field-label" for="checker-input">Existing secret</label>
+      <div class="tabs" role="group" aria-label="Secret encoding">
+        <button type="button" [attr.aria-pressed]="checkerEncoding() === 'UTF8'"
+          (click)="selectCheckerEncoding('UTF8')">UTF-8</button>
+        <button type="button" [attr.aria-pressed]="checkerEncoding() === 'BASE64URL'"
+          (click)="selectCheckerEncoding('BASE64URL')">Base64URL</button>
+      </div>
+    </div>
+    <div class="password-field">
+      <input id="checker-input" class="text-input mono-input" [type]="checkerRevealed() ? 'text' : 'password'"
+        [value]="checkerSecret()" (input)="onCheckerInput($any($event.target).value)"
+        placeholder="Paste an existing JWT secret to test">
+      <app-eye-toggle
+        [visible]="checkerRevealed()"
+        showLabel="Show secret"
+        hideLabel="Hide secret"
+        (toggled)="checkerRevealed.set(!checkerRevealed())" />
+    </div>
+    <p class="hint">Checks byte length, Shannon entropy, common default secrets, repeated chunks and sequential runs.
+    </p>
+  </section>
+
+  <section class="card" aria-label="Strength report">
+    <h2>Assessment</h2>
+    @if (checkerError()) {
+    <p class="alert-bad" role="alert">{{ checkerError() }}</p>
+    } @else {
+    @if (checkerReport(); as report) {
+    <div class="meter" [attr.data-level]="report.level">
+      <i></i><i></i><i></i><i></i><strong>{{ report.label }}</strong>
+    </div>
+
+    <dl class="stats">
+      <div>
+        <dt>Effective size</dt>
+        <dd>{{ report.bitLength }} bits ({{ report.byteLength }} bytes)</dd>
+      </div>
+      <div>
+        <dt>Estimated entropy</dt>
+        <dd>{{ report.estimatedEntropyBits }} bits</dd>
+      </div>
+      <div>
+        <dt>Unique characters</dt>
+        <dd>{{ report.uniqueCharacters }} / {{ report.characterCount }}</dd>
+      </div>
+      <div>
+        <dt>Ready for</dt>
+        <dd class="badges">
+          @for (a of algorithms; track a.name) {
+          <span [class.ok]="report.compatibleAlgorithms.includes(a.name)">
+            {{ report.compatibleAlgorithms.includes(a.name) ? '✓' : '✕' }} {{ a.name }}
+          </span>
+          }
+        </dd>
+      </div>
+    </dl>
+
+    <ul class="issue-list">
+      @for (issue of report.issues; track issue.code) {
+      <li [class]="'issue-' + issue.severity.toLowerCase()">
+        <strong>{{ issue.severity }}</strong>
+        <span>{{ issue.message }}</span>
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="muted helper-note">Paste a secret on the left to inspect whether it is too short or too predictable.</p>
+    }
+    }
+  </section>
+</div>

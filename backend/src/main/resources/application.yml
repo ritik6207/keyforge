@@ -1,0 +1,71 @@
+server:
+  port: 8085
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-http-form-post-size: 64KB
+    connection-timeout: 10s
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: keyforge-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/keyforge}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: false
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-grace-period: 15s
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  info:
+    java:
+      enabled: true
+    os:
+      enabled: false
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSX} %-5level [%X{requestId:-system}] %logger{36} - %msg%n"
+
+keyforge:
+  rate-limit:
+    enabled: true
+    requests-per-minute: 120
+    burst-capacity: 30
+    trust-forwarded-for: false
+  cors:
+    allowed-origins: []
+  security:
+    jwt-secret: ${KEYFORGE_AUTH_JWT_SECRET:}
+    token-ttl-seconds: 28800
+    seed-admin-email: ${KEYFORGE_ADMIN_EMAIL:admin@keyforge.local}
+    seed-admin-password: ${KEYFORGE_ADMIN_PASSWORD:Admin@12345}
+    seed-user-email: ${KEYFORGE_USER_EMAIL:user@keyforge.local}
+    seed-user-password: ${KEYFORGE_USER_PASSWORD:User@12345}

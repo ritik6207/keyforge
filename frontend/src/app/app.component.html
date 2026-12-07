@@ -1,0 +1,75 @@
+<header class="top">
+  <div class="brand"><img src="logo.svg" alt="" width="36" height="36"> KeyForge</div>
+  <div class="top-actions">
+    @if (auth.currentUser(); as user) {
+    <span class="user-pill">
+      <span>{{ user.email }}</span>
+      <strong class="role-badge" [class.role-admin]="user.role === 'ADMIN'">{{ user.role }}</strong>
+    </span>
+    <button type="button" class="ghost small-btn" (click)="logout()">Sign out</button>
+    }
+    <button type="button" class="ghost" (click)="toggleTheme()">{{ dark() ? 'Light mode' : 'Dark mode' }}</button>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>JWT key &amp; token workbench</h1>
+    <p>Role-based key generation, JWT tools, and administrator permission controls.</p>
+  </section>
+
+  @if (!auth.isAuthenticated()) {
+    @if (auth.initialized()) {
+    <app-auth-gate />
+    } @else {
+    <section class="card auth-card"><p class="muted">Restoring session…</p></section>
+    }
+  } @else {
+    <nav class="nav-tabs" role="tablist" aria-label="KeyForge tools">
+      @for (tab of visibleTabs(); track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'tab-' + tab.id"
+        [attr.aria-selected]="activeTab() === tab.id"
+        [attr.aria-controls]="'panel-' + tab.id"
+        (click)="workbench.activeTab.set(tab.id)">
+        {{ tab.label }}
+      </button>
+      }
+    </nav>
+
+    @switch (activeTab()) {
+      @case ('generator') {
+      <div role="tabpanel" id="panel-generator" aria-labelledby="tab-generator">
+        <app-key-generator />
+      </div>
+      }
+      @case ('jwt') {
+      <div role="tabpanel" id="panel-jwt" aria-labelledby="tab-jwt">
+        <app-jwt-tools />
+      </div>
+      }
+      @case ('builder') {
+      <div role="tabpanel" id="panel-builder" aria-labelledby="tab-builder">
+        <app-token-builder />
+      </div>
+      }
+      @case ('checker') {
+      <div role="tabpanel" id="panel-checker" aria-labelledby="tab-checker">
+        <app-strength-checker />
+      </div>
+      }
+      @case ('admin') {
+      <div role="tabpanel" id="panel-admin" aria-labelledby="tab-admin">
+        <app-admin-panel />
+      </div>
+      }
+      @default {
+      <section class="card"><p class="muted">No features are currently enabled for your account. Contact an administrator.</p></section>
+      }
+    }
+  }
+</main>
+
+<div class="toast" role="status" [class.show]="workbench.toast()">{{ workbench.toast() }}</div>

@@ -1,0 +1,348 @@
+<div class="workspace">
+  <section class="card controls" aria-label="Key settings">
+    <h2>Signing mode</h2>
+    @if (canUseAsymmetric()) {
+    <div class="segmented" role="group" aria-label="Signing mode">
+      <button type="button" [attr.aria-pressed]="effectiveKeyMode() === 'symmetric'" (click)="selectKeyMode('symmetric')">
+        Symmetric (HMAC)
+      </button>
+      <button type="button" [attr.aria-pressed]="effectiveKeyMode() === 'asymmetric'" (click)="selectKeyMode('asymmetric')">
+        Asymmetric (Key pair)
+      </button>
+    </div>
+    <p class="hint">{{ effectiveKeyMode() === 'symmetric'
+      ? 'Shared secret for HS256, HS384 or HS512.'
+      : 'Public/private key pair for RS256 or ES256.' }}</p>
+    } @else {
+    <div class="segmented" role="group" aria-label="Signing mode">
+      <button type="button" aria-pressed="true" disabled>Symmetric (HMAC)</button>
+    </div>
+    <p class="hint">Shared secret for HS256, HS384 or HS512.</p>
+    }
+
+    @if (effectiveKeyMode() === 'symmetric') {
+    <h2>Key type</h2>
+    <div class="segmented" role="group" aria-label="Key type">
+      @for (t of types; track t.id) {
+      <button type="button" [attr.aria-pressed]="type() === t.id" (click)="selectType(t.id)">{{ t.label }}</button>
+      }
+    </div>
+    <p class="hint">{{ typeHint() }}</p>
+
+    <h2>Quick presets</h2>
+    <div class="presets">
+      @for (p of presets; track p) {
+      <button type="button" [attr.aria-pressed]="bits() === p" (click)="selectBits(p)">{{ p }}</button>
+      }
+    </div>
+
+    <div class="row">
+      <h2><label for="strength">Key strength</label></h2>
+      <output class="bits" for="strength">{{ bits() }} bits</output>
+    </div>
+    <input id="strength" type="range" [min]="min" [max]="max" step="8" [value]="bits()" [style.--fill.%]="fill()"
+      (input)="onSlide($event)" (change)="onSlideCommit()">
+    <div class="ticks" aria-hidden="true">
+      @for (t of ticks; track t) {
+      <span [style.left.%]="position(t)" [style.transform]="'translateX(-' + position(t) + '%)'">{{ t }}</span>
+      }
+    </div>
+
+    <div class="meter" [attr.data-level]="strength().level">
+      <i></i><i></i><i></i><i></i><strong>{{ strength().label }}</strong>
+    </div>
+
+    <h2>Generate count</h2>
+    @if (canUseBatch()) {
+    <div class="segmented" role="group" aria-label="Single or multi-environment">
+      <button type="button" [attr.aria-pressed]="!effectiveBatchEnabled()" (click)="toggleBatch(false)">Single key</button>
+      <button type="button" [attr.aria-pressed]="effectiveBatchEnabled()" (click)="toggleBatch(true)">Multi-environment</button>
+    </div>
+    @if (effectiveBatchEnabled()) {
+    <label class="field-label" for="env-labels">Environments (comma-separated)</label>
+    <div class="inline-field">
+      <input id="env-labels" type="text" class="text-input" [value]="batchLabelsInput()"
+        (input)="batchLabelsInput.set($any($event.target).value); showDummyPreview()"
+        placeholder="dev, staging, production">
+      <button type="button" class="secondary small-btn" (click)="generate()" [disabled]="loading()">Generate</button>
+    </div>
+    }
+    <p class="hint">{{ effectiveBatchEnabled()
+      ? 'Generates an independent key per environment for .env export.'
+      : 'Switch to Multi-environment to generate dev, staging and production keys at once.' }}</p>
+    } @else {
+    <div class="segmented" role="group" aria-label="Generate count">
+      <button type="button" aria-pressed="true" disabled>Single key</button>
+    </div>
+    <p class="hint">Generates one secret key at a time.</p>
+    }
+    } @else {
+    <h2>Key pair algorithm</h2>
+    <div class="segmented" role="group" aria-label="Asymmetric algorithm">
+      @for (a of asymmetricAlgorithms; track a.id) {
+      <button type="button" [attr.aria-pressed]="asymmetricAlgorithm() === a.id"
+        (click)="selectAsymmetricAlgorithm(a.id)">
+        {{ a.id }}
+      </button>
+      }
+    </div>
+    <p class="hint">{{ asymmetricHint() }}</p>
+
+    @if (asymmetricSizes().length > 1) {
+    <h2>RSA key size</h2>
+    <div class="presets presets-3">
+      @for (size of asymmetricSizes(); track size) {
+      <button type="button" [attr.aria-pressed]="rsaBits() === size" (click)="selectRsaBits(size)">{{ size }}</button>
+      }
+    </div>
+    }
+    }
+
+    <h2>Generate on</h2>
+    <div class="segmented" role="group" aria-label="Where to generate">
+      <button type="button" [attr.aria-pressed]="source() === 'server'" (click)="selectSource('server')">Server
+        (Java)</button>
+      <button type="button" [attr.aria-pressed]="source() === 'browser'" (click)="selectSource('browser')">This
+        browser</button>
+    </div>
+    <p class="hint">{{ source() === 'server'
+      ? 'Uses Java SecureRandom. Keys travel over the network, so use HTTPS.'
+      : 'Uses Web Crypto. Keys never leave this device.' }}</p>
+  </section>
+
+  <section class="card output" aria-label="Generated output">
+    @if (effectiveKeyMode() === 'symmetric') {
+    <div class="row">
+      <div class="title-with-badge">
+        <h2>{{ effectiveBatchEnabled() ? 'Environment secret keys' : 'Your secret key' }}</h2>
+        @if (isDummyPreview()) {
+        <span class="preview-badge" data-testid="dummy-badge">Dummy preview</span>
+        }
+      </div>
+      <div class="tabs" role="group" aria-label="Output format">
+        @for (f of formats; track f.id) {
+        <button type="button" [attr.aria-pressed]="format() === f.id" (click)="selectFormat(f.id)">{{ f.label
+          }}</button>
+        }
+      </div>
+    </div>
+
+    @if (effectiveBatchEnabled()) {
+    <div class="batch-list" aria-live="polite" [attr.aria-busy]="loading()">
+      @if (error()) {
+      <div class="keybox">
+        <div class="error" role="alert">
+          <p>{{ error() }}</p>
+          @if (source() === 'server') {
+          <button type="button" class="ghost" (click)="selectSource('browser')">Generate in this browser
+            instead</button>
+          }
+        </div>
+      </div>
+      } @else if (loading()) {
+      <div class="keybox">
+        <p class="muted">Generating keys…</p>
+      </div>
+      } @else {
+      @for (item of (isDummyPreview() ? dummyBatchResults() : batchResults()); track item.label + '-' + $index) {
+      <div class="batch-item" [class.dummy-surface]="isDummyPreview()">
+        <div class="batch-head">
+          <span class="env-badge">{{ item.label }}</span>
+          <button type="button" class="ghost small-btn" (click)="copySingleBatchItem(item)"
+            [disabled]="isDummyPreview()">Copy</button>
+        </div>
+        <pre class="batch-code">{{ formatBatchItem(item) }}</pre>
+      </div>
+      }
+      }
+    </div>
+    } @else {
+    <div class="keybox" [class.dummy-surface]="isDummyPreview()" aria-live="polite" [attr.aria-busy]="loading()">
+      @if (error()) {
+      <div class="error" role="alert">
+        <p>{{ error() }}</p>
+        @if (source() === 'server') {
+        <button type="button" class="ghost" (click)="selectSource('browser')">Generate in this browser instead</button>
+        }
+      </div>
+      } @else if (loading()) {
+      <p class="muted">Generating…</p>
+      } @else {
+      <pre data-testid="key">{{ display() }}</pre>
+      }
+    </div>
+    }
+
+    @if (isDummyPreview()) {
+    <p class="preview-note">Preview only (not a real cryptographic secret). Click <strong>Generate new key</strong> to
+      call <code>/api/v1/keys</code>.</p>
+    }
+
+    @if (activeSymmetricStats(); as r) {
+    <dl class="stats">
+      <div>
+        <dt>Length</dt>
+        <dd>{{ r.key.length }} characters</dd>
+      </div>
+      <div>
+        <dt>Entropy</dt>
+        <dd>{{ r.entropyBits }} bits</dd>
+      </div>
+      <div>
+        <dt>Safe for</dt>
+        <dd class="badges">
+          @for (a of algorithms; track a.name) {
+          <span [class.ok]="r.bits >= a.bits">{{ r.bits >= a.bits ? '✓' : '✕' }} {{ a.name }}</span>
+          }
+        </dd>
+      </div>
+    </dl>
+    @if (r.bits < 256) { <p class="warning">Too short for JWT signing. HS256 needs at least 256 bits.</p>
+      }
+      }
+
+      <div class="actions">
+        <button type="button" class="primary" (click)="generate()" [disabled]="loading()">
+          {{ effectiveBatchEnabled() ? 'Generate keys' : 'Generate new key' }} <kbd>G</kbd>
+        </button>
+        <button type="button" class="secondary" (click)="copy()" [disabled]="!hasGeneratedSymmetricKey()">
+          {{ effectiveBatchEnabled() ? 'Copy .env' : 'Copy' }} <kbd>C</kbd>
+        </button>
+        <button type="button" class="secondary" (click)="revealed.set(!revealed())"
+          [disabled]="!hasGeneratedSymmetricKey()" [attr.aria-pressed]="revealed()">{{ revealed() ? 'Hide' : 'Reveal' }}
+          <kbd>R</kbd></button>
+        <button type="button" class="secondary" (click)="downloadEnv()" [disabled]="!hasGeneratedSymmetricKey()">
+          Download .env
+        </button>
+      </div>
+      } @else {
+      <div class="row">
+        <div class="title-with-badge">
+          <h2>Asymmetric key pair ({{ asymmetricAlgorithm() }})</h2>
+          @if (isDummyPreview()) {
+          <span class="preview-badge" data-testid="dummy-badge">Dummy preview</span>
+          }
+        </div>
+        @if (activeKeyPairView(); as pair) {
+        <button type="button" class="ghost small-btn" (click)="showPublicJwk.set(!showPublicJwk())">
+          {{ showPublicJwk() ? 'Show PEM' : 'Show Public JWK' }}
+        </button>
+        }
+      </div>
+
+      <div class="keybox pem-box" [class.dummy-surface]="isDummyPreview()" aria-live="polite"
+        [attr.aria-busy]="loading()">
+        @if (error()) {
+        <div class="error" role="alert">
+          <p>{{ error() }}</p>
+          @if (source() === 'server') {
+          <button type="button" class="ghost" (click)="selectSource('browser')">Generate in this browser
+            instead</button>
+          }
+        </div>
+        } @else if (loading()) {
+        <p class="muted">Generating {{ asymmetricAlgorithm() }} key pair…</p>
+        } @else {
+        @if (activeKeyPairView(); as pair) {
+        @if (showPublicJwk()) {
+        <pre class="pem-pre">{{ formatJson(pair.publicJwk) }}</pre>
+        } @else {
+        <div class="pem-stack">
+          <div>
+            <div class="pem-head">
+              <span>Public key (SPKI)</span>
+              <button type="button" class="ghost small-btn" (click)="copyText(pair.publicKeyPem, 'Public key copied')"
+                [disabled]="isDummyPreview()">Copy public</button>
+            </div>
+            <pre class="pem-pre">{{ pair.publicKeyPem }}</pre>
+          </div>
+          <div>
+            <div class="pem-head">
+              <span>Private key (PKCS#8)</span>
+              <button type="button" class="ghost small-btn" (click)="copyText(pair.privateKeyPem, 'Private key copied')"
+                [disabled]="isDummyPreview()">Copy private</button>
+            </div>
+            <pre class="pem-pre">{{ displayPrivatePem() }}</pre>
+          </div>
+        </div>
+        }
+        }
+        }
+      </div>
+
+      @if (isDummyPreview()) {
+      <p class="preview-note">Preview only (not a real key pair). Click <strong>Generate key pair</strong> to create
+        keys.</p>
+      }
+
+      @if (activeKeyPairView(); as pair) {
+      <dl class="stats">
+        <div>
+          <dt>Algorithm</dt>
+          <dd>{{ pair.algorithm }}</dd>
+        </div>
+        <div>
+          <dt>Key size</dt>
+          <dd>{{ pair.bits }} bits</dd>
+        </div>
+        <div>
+          <dt>Fingerprint (kid)</dt>
+          <dd class="mono-dd">{{ pair.fingerprint.slice(0, 18) }}…</dd>
+        </div>
+      </dl>
+      }
+
+      <div class="actions">
+        <button type="button" class="primary" (click)="generate()" [disabled]="loading()">
+          Generate key pair <kbd>G</kbd>
+        </button>
+        <button type="button" class="secondary" (click)="copy()" [disabled]="isDummyPreview() || !keyPairResult()">
+          Copy private <kbd>C</kbd>
+        </button>
+        <button type="button" class="secondary" (click)="revealed.set(!revealed())"
+          [disabled]="isDummyPreview() || !keyPairResult()" [attr.aria-pressed]="revealed()">{{ revealed() ? 'Hide' :
+          'Reveal' }} <kbd>R</kbd></button>
+        <button type="button" class="secondary" (click)="downloadPem('private')"
+          [disabled]="isDummyPreview() || !keyPairResult()">
+          Private .pem
+        </button>
+        <button type="button" class="secondary" (click)="downloadPem('public')"
+          [disabled]="isDummyPreview() || !keyPairResult()">
+          Public .pem
+        </button>
+        <button type="button" class="secondary" (click)="downloadEnv()"
+          [disabled]="isDummyPreview() || !keyPairResult()">
+          Download .env
+        </button>
+      </div>
+      }
+
+      <app-code-snippets [mode]="effectiveKeyMode()" [bits]="result()?.bits ?? bits()" [keyType]="result()?.type ?? type()"
+        [asymmetricAlgorithm]="keyPairResult()?.algorithm ?? asymmetricAlgorithm()" [language]="snippetLang()"
+        (languageChange)="selectSnippetLang($event)" />
+  </section>
+</div>
+
+<section class="algorithms">
+  <h2>Supported JWT algorithms</h2>
+  <p>Pick a symmetric HMAC size for HS256, HS384 or HS512.</p>
+  <div class="algo-grid">
+    @for (a of algorithms; track a.name) {
+    <button type="button" class="card algo" [attr.aria-pressed]="effectiveKeyMode() === 'symmetric' && bits() === a.bits"
+      (click)="selectBits(a.bits)">
+      <strong>{{ a.name }}</strong>
+      <span>HMAC with {{ a.hash }}. {{ a.text }}</span>
+      <em>Recommended: {{ a.bits }}-bit key</em>
+    </button>
+    }
+  </div>
+</section>
+
+<section class="tips">
+  <h2>Keep your secret safe</h2>
+  <ul>
+    <li>Your key type and size are remembered locally, never the generated key or private key itself.</li>
+    <li>Store secrets in an environment variable or secrets manager, never in Git.</li>
+    <li>Use a different key for development, staging and production.</li>
+  </ul>
+</section>

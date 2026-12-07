@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:keyforge;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+keyforge:
+  rate-limit:
+    enabled: false
+  security:
+    jwt-secret: "test-only-auth-jwt-secret-key-with-at-least-32-bytes"

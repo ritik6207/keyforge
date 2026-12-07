@@ -1,0 +1,117 @@
+<div class="tool-grid">
+  <section class="card" aria-label="Test Token Builder">
+    <div class="row">
+      <h2>Test Token Builder</h2>
+      <button type="button" class="ghost small-btn" (click)="useGeneratedKey()">Use generated key</button>
+    </div>
+
+    <label class="field-label">Algorithm</label>
+    <div class="segmented" role="group" aria-label="Signing algorithm">
+      @for (alg of ['HS256', 'HS384', 'HS512', 'RS256', 'ES256']; track alg) {
+      <button type="button" [attr.aria-pressed]="builderAlg() === alg" (click)="builderAlg.set($any(alg))">{{ alg
+        }}</button>
+      }
+    </div>
+
+    <div class="claim-grid">
+      <div>
+        <label class="field-label" for="claim-sub">Subject (sub)</label>
+        <input id="claim-sub" type="text" class="text-input" [value]="builderSub()"
+          (input)="builderSub.set($any($event.target).value)">
+      </div>
+      <div>
+        <label class="field-label" for="claim-iss">Issuer (iss)</label>
+        <input id="claim-iss" type="text" class="text-input" [value]="builderIss()"
+          (input)="builderIss.set($any($event.target).value)">
+      </div>
+      <div>
+        <label class="field-label" for="claim-aud">Audience (aud)</label>
+        <input id="claim-aud" type="text" class="text-input" [value]="builderAud()"
+          (input)="builderAud.set($any($event.target).value)" placeholder="optional">
+      </div>
+    </div>
+
+    <label class="field-label">Expiry (exp)</label>
+    <div class="presets presets-6">
+      @for (preset of expiryPresets; track preset.label) {
+      <button type="button" [attr.aria-pressed]="builderExpiresIn() === preset.seconds"
+        (click)="builderExpiresIn.set(preset.seconds)">
+        {{ preset.label }}
+      </button>
+      }
+    </div>
+    <label class="checkbox-row">
+      <input type="checkbox" [checked]="builderIncludeIat()"
+        (change)="builderIncludeIat.set($any($event.target).checked)">
+      Include issued-at timestamp (<code>iat</code>)
+    </label>
+
+    <label class="field-label" for="custom-claims">Additional claims (JSON)</label>
+    <textarea id="custom-claims" class="text-area mono-input" rows="4" [value]="builderCustomClaims()"
+      (input)="builderCustomClaims.set($any($event.target).value)"></textarea>
+
+    @if (isAsymmetric()) {
+    <label class="field-label" for="builder-pem">Private key (PKCS#8 PEM)</label>
+    <textarea id="builder-pem" class="text-area mono-input" rows="5" [value]="builderPrivateKeyPem()"
+      (input)="builderPrivateKeyPem.set($any($event.target).value)"
+      placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
+    } @else {
+    <div class="row field-top">
+      <label class="field-label" for="builder-secret">Signing secret</label>
+      <div class="tabs" role="group" aria-label="Builder secret encoding">
+        <button type="button" [attr.aria-pressed]="builderEncoding() === 'UTF8'"
+          (click)="builderEncoding.set('UTF8')">UTF-8</button>
+        <button type="button" [attr.aria-pressed]="builderEncoding() === 'BASE64URL'"
+          (click)="builderEncoding.set('BASE64URL')">Base64URL</button>
+      </div>
+    </div>
+    <div class="password-field">
+      <input id="builder-secret" class="text-input mono-input" [type]="builderSecretRevealed() ? 'text' : 'password'"
+        [value]="builderSecret()" (input)="builderSecret.set($any($event.target).value)"
+        placeholder="Paste or load a signing secret">
+      <app-eye-toggle
+        [visible]="builderSecretRevealed()"
+        showLabel="Show secret"
+        hideLabel="Hide secret"
+        (toggled)="builderSecretRevealed.set(!builderSecretRevealed())" />
+    </div>
+    }
+
+    <div class="actions single-action">
+      <button type="button" class="primary" (click)="signTestToken()" [disabled]="builderLoading()">
+        {{ builderLoading() ? 'Signing…' : 'Generate signed JWT' }}
+      </button>
+    </div>
+
+    @if (builderError()) {
+    <p class="alert-bad" role="alert">{{ builderError() }}</p>
+    }
+  </section>
+
+  <section class="card" aria-label="Signed test token">
+    <h2>Signed test token</h2>
+    @if (builderResult(); as built) {
+    <div class="keybox">
+      <pre>{{ built.token }}</pre>
+    </div>
+    <div class="actions field-top">
+      <button type="button" class="primary" (click)="copyToken(built.token)">Copy JWT</button>
+      <button type="button" class="secondary" (click)="inspectBuiltToken()">Open in Decoder &amp; Verifier</button>
+    </div>
+    <div class="json-panels">
+      <div>
+        <h3>Header</h3>
+        <pre class="code">{{ formatJson(built.header) }}</pre>
+      </div>
+      <div>
+        <h3>Payload</h3>
+        <pre class="code">{{ formatJson(built.payload) }}</pre>
+      </div>
+    </div>
+    } @else {
+    <div class="keybox">
+      <p class="muted">Configure claims, expiry and signing key on the left, then click Generate signed JWT.</p>
+    </div>
+    }
+  </section>
+</div>

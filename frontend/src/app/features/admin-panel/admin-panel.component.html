@@ -1,0 +1,82 @@
+<div class="tool-grid">
+  <section class="card" aria-label="Search users">
+    <div class="row">
+      <h2>Users &amp; feature access</h2>
+      <button type="button" class="ghost small-btn" (click)="searchEmail.set(''); search()">Show all</button>
+    </div>
+
+    <form class="inline-field" (submit)="$event.preventDefault(); search()">
+      <input id="admin-email-search" type="search" class="text-input" [value]="searchEmail()"
+        (input)="searchEmail.set($any($event.target).value)" placeholder="Search user by email...">
+      <button type="submit" class="primary small-btn" [disabled]="loading()">Search</button>
+    </form>
+
+    @if (error()) {
+    <p class="alert-bad" role="alert">{{ error() }}</p>
+    }
+
+    @if (loading()) {
+    <p class="muted helper-note">Searching users…</p>
+    } @else if (users().length === 0) {
+    <p class="muted helper-note">No users matched that email.</p>
+    } @else {
+    <ul class="user-list">
+      @for (u of users(); track u.id) {
+      <li>
+        <button type="button" class="user-row" [attr.aria-pressed]="selectedUser()?.id === u.id"
+          (click)="selectUser(u)">
+          <div>
+            <strong>{{ u.email }}</strong>
+            <span class="role-badge" [class.role-admin]="u.role === 'ADMIN'">{{ u.role }}</span>
+          </div>
+          <span class="access-count">{{ u.accessCount }} / {{ u.totalFeatures }} features</span>
+        </button>
+      </li>
+      }
+    </ul>
+    }
+  </section>
+
+  <section class="card" aria-label="Edit user permissions">
+    @if (selectedUser(); as user) {
+    <div class="row">
+      <div>
+        <h2>Permissions for {{ user.email }}</h2>
+        <p class="muted">{{ user.accessCount }} of {{ user.totalFeatures }} features enabled</p>
+      </div>
+      <span class="role-badge" [class.role-admin]="draftRole() === 'ADMIN'">{{ draftRole() }}</span>
+    </div>
+
+    <label class="field-label">Role</label>
+    <div class="segmented" role="group" aria-label="User role">
+      <button type="button" [attr.aria-pressed]="draftRole() === 'USER'" (click)="draftRole.set('USER')">USER</button>
+      <button type="button" [attr.aria-pressed]="draftRole() === 'ADMIN'"
+        (click)="draftRole.set('ADMIN')">ADMIN</button>
+    </div>
+
+    <label class="field-label">Feature access</label>
+    <div class="perm-list">
+      @for (perm of catalog(); track perm.id) {
+      <label class="perm-item">
+        <input type="checkbox" [checked]="hasDraftPermission(perm.id)" [disabled]="draftRole() === 'ADMIN'"
+          (change)="togglePermission(perm.id, $any($event.target).checked)">
+        <div>
+          <strong>{{ perm.label }}</strong>
+          <span>{{ perm.description }}</span>
+        </div>
+      </label>
+      }
+    </div>
+
+    <div class="actions single-action">
+      <button type="button" class="primary" (click)="savePermissions()" [disabled]="saving()">
+        {{ saving() ? 'Saving…' : 'Save permissions' }}
+      </button>
+    </div>
+    } @else {
+    <h2>Select a user</h2>
+    <p class="muted helper-note">Search by email on the left and click a user to inspect how many features they can
+      access, tick checkboxes to grant access, and save.</p>
+    }
+  </section>
+</div>

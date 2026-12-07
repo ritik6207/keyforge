@@ -1,0 +1,56 @@
+<section class="card auth-card" aria-label="Sign in">
+  <div class="segmented" role="group" aria-label="Authentication mode">
+    <button type="button" [attr.aria-pressed]="mode() === 'login'" (click)="mode.set('login'); error.set('')">
+      Sign in
+    </button>
+    <button type="button" [attr.aria-pressed]="mode() === 'register'" (click)="mode.set('register'); error.set('')">
+      Create account
+    </button>
+  </div>
+
+  <form class="auth-form" (submit)="submit($event)">
+    <div>
+      <label class="field-label" for="auth-email">Email</label>
+      <input
+        id="auth-email"
+        type="email"
+        class="text-input"
+        autocomplete="email"
+        [value]="email()"
+        (input)="email.set($any($event.target).value)"
+        placeholder="you@example.com">
+    </div>
+    <div>
+      <label class="field-label" for="auth-password">Password</label>
+      <div class="password-field">
+        <input
+          id="auth-password"
+          [type]="showPassword() ? 'text' : 'password'"
+          class="text-input"
+          [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+          [value]="password()"
+          (input)="password.set($any($event.target).value)"
+          placeholder="At least 8 characters">
+        <app-eye-toggle
+          [visible]="showPassword()"
+          (toggled)="showPassword.set(!showPassword())" />
+      </div>
+    </div>
+
+    @if (error()) {
+    <p class="alert-bad" role="alert">{{ error() }}</p>
+    }
+
+    <button type="submit" class="primary auth-submit" [disabled]="loading()">
+      {{ loading() ? 'Signing in…' : (mode() === 'login' ? 'Sign in' : 'Create USER account') }}
+    </button>
+  </form>
+
+  <div class="demo-box">
+    <p class="hint">Quick test accounts (seeded in PostgreSQL):</p>
+    <div class="demo-actions">
+      <button type="button" class="secondary small-btn" (click)="fillDemo('user')">Fill Demo USER</button>
+      <button type="button" class="secondary small-btn" (click)="fillDemo('admin')">Fill Demo ADMIN</button>
+    </div>
+  </div>
+</section>

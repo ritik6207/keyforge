@@ -1,0 +1,132 @@
+<div class="tool-grid">
+  <section class="card" aria-label="JWT Decoder">
+    <div class="row">
+      <h2>JWT Decoder</h2>
+      <button type="button" class="ghost small-btn" (click)="onJwtInput('')" [disabled]="!jwtInput()">Clear</button>
+    </div>
+    <label class="field-label" for="jwt-paste">Paste JWT token</label>
+    <textarea id="jwt-paste" class="text-area mono-input" rows="4" [value]="jwtInput()"
+      (input)="onJwtInput($any($event.target).value)" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+
+    @if (decodeError()) {
+    <p class="alert-bad" role="alert">{{ decodeError() }}</p>
+    } @else {
+    @if (decodedJwt(); as d) {
+    <div class="status-pills">
+      <span class="pill">{{ d.alg ?? 'Unknown alg' }}</span>
+      @if (d.typ) { <span class="pill">{{ d.typ }}</span> }
+      <span class="pill" [class.pill-ok]="d.exp !== null && !d.expired && !d.notYetValid"
+        [class.pill-bad]="d.expired || d.notYetValid">
+        {{ expirySummary(d) }}
+      </span>
+    </div>
+
+    <dl class="stats compact-stats">
+      <div>
+        <dt>Issued at (iat)</dt>
+        <dd>{{ formatEpoch(d.iat) }}</dd>
+      </div>
+      <div>
+        <dt>Expires (exp)</dt>
+        <dd>{{ formatEpoch(d.exp) }}</dd>
+      </div>
+      @if (d.nbf !== null) {
+      <div>
+        <dt>Not before (nbf)</dt>
+        <dd>{{ formatEpoch(d.nbf) }}</dd>
+      </div>
+      }
+    </dl>
+
+    <div class="json-panels">
+      <div>
+        <div class="pem-head">
+          <h3>Header</h3>
+          <button type="button" class="ghost small-btn" (click)="copyJson(d.header, 'Header copied')">Copy</button>
+        </div>
+        <pre class="code">{{ formatJson(d.header) }}</pre>
+      </div>
+      <div>
+        <div class="pem-head">
+          <h3>Payload</h3>
+          <button type="button" class="ghost small-btn" (click)="copyJson(d.payload, 'Payload copied')">Copy</button>
+        </div>
+        <pre class="code">{{ formatJson(d.payload) }}</pre>
+      </div>
+    </div>
+    } @else {
+    <p class="muted helper-note">Paste any JWT above to inspect its decoded header, claims, and expiry timestamps
+      locally.</p>
+    }
+    }
+  </section>
+
+  <section class="card" aria-label="Signature Verifier">
+    <div class="row">
+      <h2>Signature Verifier</h2>
+      <button type="button" class="ghost small-btn" (click)="useGeneratedKey()">Use generated key</button>
+    </div>
+
+    <label class="field-label">Verification algorithm</label>
+    <div class="segmented" role="group" aria-label="Verification algorithm">
+      <button type="button" [attr.aria-pressed]="verifyAlg() === ''" (click)="verifyAlg.set('')">Auto</button>
+      <button type="button" [attr.aria-pressed]="verifyAlg() === 'HS256'"
+        (click)="verifyAlg.set('HS256')">HS256</button>
+      <button type="button" [attr.aria-pressed]="verifyAlg() === 'HS384'"
+        (click)="verifyAlg.set('HS384')">HS384</button>
+      <button type="button" [attr.aria-pressed]="verifyAlg() === 'HS512'"
+        (click)="verifyAlg.set('HS512')">HS512</button>
+      <button type="button" [attr.aria-pressed]="verifyAlg() === 'RS256'"
+        (click)="verifyAlg.set('RS256')">RS256</button>
+      <button type="button" [attr.aria-pressed]="verifyAlg() === 'ES256'"
+        (click)="verifyAlg.set('ES256')">ES256</button>
+    </div>
+
+    @if (isAsymmetricVerifyAlg()) {
+    <label class="field-label" for="verify-pem">Public key (SPKI PEM)</label>
+    <textarea id="verify-pem" class="text-area mono-input" rows="6" [value]="verifyPublicKeyPem()"
+      (input)="verifyPublicKeyPem.set($any($event.target).value)"
+      placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----"></textarea>
+    } @else {
+    <div class="row field-top">
+      <label class="field-label" for="verify-secret">Secret key</label>
+      <div class="tabs" role="group" aria-label="Secret encoding">
+        <button type="button" [attr.aria-pressed]="verifyEncoding() === 'UTF8'"
+          (click)="verifyEncoding.set('UTF8')">UTF-8</button>
+        <button type="button" [attr.aria-pressed]="verifyEncoding() === 'BASE64URL'"
+          (click)="verifyEncoding.set('BASE64URL')">Base64URL</button>
+      </div>
+    </div>
+    <div class="password-field">
+      <input id="verify-secret" class="text-input mono-input" [type]="verifySecretRevealed() ? 'text' : 'password'"
+        [value]="verifySecret()" (input)="verifySecret.set($any($event.target).value)" placeholder="Paste secret key">
+      <app-eye-toggle
+        [visible]="verifySecretRevealed()"
+        showLabel="Show secret"
+        hideLabel="Hide secret"
+        (toggled)="verifySecretRevealed.set(!verifySecretRevealed())" />
+    </div>
+    }
+
+    <div class="actions single-action">
+      <button type="button" class="primary" (click)="verifySignature()"
+        [disabled]="verifyLoading() || !jwtInput().trim()">
+        {{ verifyLoading() ? 'Verifying…' : 'Verify signature' }}
+      </button>
+    </div>
+
+    @if (verifyError()) {
+    <p class="alert-bad" role="alert">{{ verifyError() }}</p>
+    } @else {
+    @if (verifyResult(); as v) {
+    <div class="verify-banner" [class.verify-ok]="v.valid" [class.verify-bad]="!v.valid" role="status">
+      <strong>{{ v.valid ? '✓ Signature verified' : '✕ Invalid signature' }}</strong>
+      <p>{{ v.message }}</p>
+      @if (v.algorithmMismatch) {
+      <p class="mismatch-note">Warning: header declares {{ v.headerAlg }}, verified against {{ v.verifiedWith }}.</p>
+      }
+    </div>
+    }
+    }
+  </section>
+</div>

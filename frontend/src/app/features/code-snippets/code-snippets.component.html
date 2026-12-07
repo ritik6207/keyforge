@@ -1,0 +1,14 @@
+<div class="snippet-header">
+  <h2>Use it in your app</h2>
+  <div class="tabs snippet-tabs" role="group" aria-label="Snippet language">
+    @for (lang of languages; track lang.id) {
+    <button type="button" [attr.aria-pressed]="language() === lang.id" (click)="languageChange.emit(lang.id)">
+      {{ lang.label }}
+    </button>
+    }
+  </div>
+</div>
+<pre class="code">{{ snippet() }}</pre>
+<button type="button" class="secondary small-btn" (click)="copySnippet()">
+  Copy snippet
+</button>

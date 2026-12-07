@@ -1,0 +1,15 @@
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: WARN
+    com.keyforge: INFO
+    org.springframework.web: WARN
+
+keyforge:
+  rate-limit:
+    enabled: true
+    trust-forwarded-for: true
