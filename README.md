@@ -1,6 +1,6 @@
 # KeyForge — JWT Key, Token & RBAC Workbench
 
-Full-stack JWT security workbench built with **Java 21**, **Spring Boot 4.1**, **PostgreSQL**, **Spring Security**, and **Angular 18**. Supports symmetric HMAC secrets (`HS256`, `HS384`, `HS512`), asymmetric key pairs (`RS256`, `ES256`), JWT decoding/verification/signing, secret strength auditing, and PostgreSQL-backed role-based access control (RBAC) with an Admin Panel.
+Full-stack JWT & post-quantum security workbench built with **Java 21**, **Spring Boot 4.1**, **PostgreSQL**, **Spring Security**, **BouncyCastle**, and **Angular 18**. Supports symmetric HMAC secrets (`HS256`, `HS384`, `HS512`), asymmetric key pairs (`RS256`, `ES256`), NIST post-quantum cryptography (`ML-KEM`, `ML-DSA`, `SLH-DSA`), JWT decoding/verification/signing, secret strength auditing, and PostgreSQL-backed role-based access control (RBAC) with an Admin Panel.
 
 ## Features
 
@@ -18,10 +18,15 @@ Full-stack JWT security workbench built with **Java 21**, **Spring Boot 4.1**, *
 - **Test Token Builder**: Configure `sub`, `iss`, `aud`, custom JSON claims, `iat`, and expiry presets (`5m`–`7d` or no expiry) to sign test JWTs.
 - **Secret Strength Checker**: Evaluate existing secrets for bit length, Shannon entropy, common default secrets, repeated chunks, and sequential/keyboard patterns.
 
+### Post-Quantum Cryptography (Admin-Gated)
+- **ML-KEM (FIPS 203)**: Generate `ML-KEM-512`, `ML-KEM-768`, and `ML-KEM-1024` PEM key pairs, encapsulate 256-bit shared secrets, and decapsulate ciphertexts.
+- **ML-DSA (FIPS 204) & SLH-DSA (FIPS 205)**: Generate `ML-DSA-44`/`65`/`87` and `SLH-DSA-SHA2-128f`/`192f`/`256f` key pairs, sign messages, and verify signatures.
+- **Admin-only by default**: Hidden from standard `USER` accounts and blocked with `403 Forbidden` until an administrator enables **Post-quantum cryptography** (`POST_QUANTUM_CRYPTO`) for a specific user in the Admin Panel.
+
 ### Role-Based Access Control (RBAC) & Admin Panel
 - **PostgreSQL + Spring Security**: Users authenticate with BCrypt-hashed passwords and stateless Bearer JWT sessions.
-- **Default `USER` permissions**: Restricted by default to **Symmetric key generator (Single key only)**. Advanced features (Multi-environment batch, `RS256`/`ES256` key pairs, JWT Decoder & Verifier, Test Token Builder, Strength Checker) are hidden in the UI and return `403 Forbidden` on the API unless granted.
-- **`ADMIN` role & Admin Panel**: Admins have full access across all tools, can search users by email, see how many features each user can access (`X / 6 features`), toggle per-feature permission checkboxes, and save updates immediately to PostgreSQL.
+- **Default `USER` permissions**: Restricted by default to **Symmetric key generator (Single key only)**. Advanced features (Multi-environment batch, `RS256`/`ES256` key pairs, JWT Decoder & Verifier, Test Token Builder, Strength Checker, Post-Quantum Cryptography) are hidden in the UI and return `403 Forbidden` on the API unless granted.
+- **`ADMIN` role & Admin Panel**: Admins have full access across all tools, can search users by email, see how many features each user can access (`X / 7 features`), toggle per-feature permission checkboxes, and save updates immediately to PostgreSQL.
 
 ## Run Locally
 
@@ -43,7 +48,7 @@ cd frontend && npm ci && npm start
 ### Seeded Starter Accounts
 | Role | Email | Default Password | Default Access |
 |---|---|---|---|
-| `ADMIN` | `admin@keyforge.local` | `Admin@12345` | All 6 features + Admin Panel |
+| `ADMIN` | `admin@keyforge.local` | `Admin@12345` | All 7 features + Admin Panel |
 | `USER` | `user@keyforge.local` | `User@12345` | Symmetric single-key generator only |
 
 Override via `KEYFORGE_ADMIN_EMAIL`, `KEYFORGE_ADMIN_PASSWORD`, `KEYFORGE_USER_EMAIL`, `KEYFORGE_USER_PASSWORD`.
@@ -74,7 +79,13 @@ docker compose up --build   # App available on http://localhost:8085
 | `POST` | `/api/v1/jwt/decode` | `PERM_JWT_DECODER_VERIFIER` | Decode JWT header, payload, and expiry flags |
 | `POST` | `/api/v1/jwt/verify` | `PERM_JWT_DECODER_VERIFIER` | Verify JWT signature (`HS256/384/512`, `RS256`, `ES256`) |
 | `POST` | `/api/v1/jwt/sign` | `PERM_TEST_TOKEN_BUILDER` | Sign a test JWT with claims and expiry |
-| `GET` | `/actuator/health` | Public (`liveness`/`readiness`) | Health probes + `crypto` JCA health indicator |
+| `GET` | `/api/v1/pqc/algorithms` | `PERM_POST_QUANTUM_CRYPTO` | List supported NIST PQC algorithms (`ML-KEM`, `ML-DSA`, `SLH-DSA`) |
+| `POST` | `/api/v1/pqc/keypairs` | `PERM_POST_QUANTUM_CRYPTO` | Generate an `ML-KEM`, `ML-DSA`, or `SLH-DSA` PEM key pair |
+| `POST` | `/api/v1/pqc/kem/encapsulate` | `PERM_POST_QUANTUM_CRYPTO` | Encapsulate a shared secret using an `ML-KEM` public key |
+| `POST` | `/api/v1/pqc/kem/decapsulate` | `PERM_POST_QUANTUM_CRYPTO` | Decapsulate a ciphertext using an `ML-KEM` private key |
+| `POST` | `/api/v1/pqc/sign` | `PERM_POST_QUANTUM_CRYPTO` | Sign a message using `ML-DSA` or `SLH-DSA` |
+| `POST` | `/api/v1/pqc/verify` | `PERM_POST_QUANTUM_CRYPTO` | Verify an `ML-DSA` or `SLH-DSA` signature |
+| `GET` | `/actuator/health` | Public (`liveness`/`readiness`) | Health probes + `crypto` JCA/PQC health indicator |
 
 Errors are returned as RFC 9457 Problem Details (`application/problem+json`).
 
@@ -90,12 +101,13 @@ backend/src/main/java/com/keyforge/
 │   └── web/                      AuthController, AdminController
 └── app/                          KeyForge application domain
     ├── config/                   KeyForgeProperties, WebConfig
-    ├── core/                     Framework-free crypto, strength analyzer & JWT toolbox
-    └── web/                      KeyController, JwtController, rate-limit, headers, correlation ID & health
+    ├── core/                     Framework-free crypto, PQC engine, strength analyzer & JWT toolbox
+    └── web/                      KeyController, JwtController, PqcController, rate-limit, headers, correlation ID & health
 
 frontend/src/app/
 ├── auth.service.ts               Session state & permission helpers
 ├── auth.interceptor.ts           Attaches Bearer JWT to /api requests
+├── pqc.service.ts                Post-quantum API client
 ├── workbench.service.ts          Shared cross-tab state, downloads & preferences
 ├── key.models.ts / snippets.ts   Shared models, dummy preview & 5-language snippet builders
 ├── shared/eye-toggle.component.ts Icon-only eye visibility toggle for password/secret fields
@@ -106,6 +118,7 @@ frontend/src/app/
     ├── jwt-tools/                JWT Decoder & Signature Verifier
     ├── token-builder/            Test Token Builder
     ├── strength-checker/         Secret Strength Checker
+    ├── pqc-workbench/            Admin-gated NIST PQC (ML-KEM, ML-DSA, SLH-DSA) workbench
     └── admin-panel/              Email search & per-user permission management
 ```
 
@@ -126,4 +139,4 @@ cd backend && mvn clean package
 cd frontend && npm test -- --watch=false --browsers=ChromeHeadless && npm run build
 ```
 
-Verified passing: **28** backend JUnit/MockMvc tests (`mvn clean package`) and **13** frontend Karma/Jasmine specs + `ng build`.
+Verified passing: **32** backend JUnit/MockMvc tests (`mvn clean package`) and **15** frontend Karma/Jasmine specs + `ng build`.
