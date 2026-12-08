@@ -4,6 +4,7 @@ import { AdminPanelComponent } from './features/admin-panel/admin-panel.componen
 import { AuthGateComponent } from './features/auth/auth-gate.component';
 import { JwtToolsComponent } from './features/jwt-tools/jwt-tools.component';
 import { KeyGeneratorComponent } from './features/key-generator/key-generator.component';
+import { PqcWorkbenchComponent } from './features/pqc-workbench/pqc-workbench.component';
 import { StrengthCheckerComponent } from './features/strength-checker/strength-checker.component';
 import { TokenBuilderComponent } from './features/token-builder/token-builder.component';
 import { AppTab } from './key.models';
@@ -18,6 +19,7 @@ import { WorkbenchService } from './workbench.service';
     JwtToolsComponent,
     TokenBuilderComponent,
     StrengthCheckerComponent,
+    PqcWorkbenchComponent,
     AdminPanelComponent,
   ],
   templateUrl: './app.component.html',
@@ -44,6 +46,9 @@ export class AppComponent {
     }
     if (this.auth.hasPermission('STRENGTH_CHECKER')) {
       tabs.push({ id: 'checker', label: 'Strength Checker' });
+    }
+    if (this.auth.hasPermission('POST_QUANTUM_CRYPTO')) {
+      tabs.push({ id: 'pqc', label: 'Post-Quantum' });
     }
     if (this.auth.isAdmin()) {
       tabs.push({ id: 'admin', label: 'Admin Panel' });

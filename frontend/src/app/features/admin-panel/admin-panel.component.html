@@ -61,7 +61,12 @@
         <input type="checkbox" [checked]="hasDraftPermission(perm.id)" [disabled]="draftRole() === 'ADMIN'"
           (change)="togglePermission(perm.id, $any($event.target).checked)">
         <div>
-          <strong>{{ perm.label }}</strong>
+          <div class="perm-title">
+            <strong>{{ perm.label }}</strong>
+            @if (!perm.defaultForUser) {
+            <span class="pill">Admin grant</span>
+            }
+          </div>
           <span>{{ perm.description }}</span>
         </div>
       </label>
