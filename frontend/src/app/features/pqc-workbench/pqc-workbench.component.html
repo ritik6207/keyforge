@@ -1,0 +1,274 @@
+<div class="workspace">
+  <section class="card controls" aria-label="Post-quantum cryptography settings">
+    <div class="row">
+      <h2>PQC standard</h2>
+      <span class="pill pill-ok">{{ activeInfo().standard }} · Level {{ activeInfo().nistLevel }}</span>
+    </div>
+    <div class="segmented" role="group" aria-label="Post-quantum algorithm family">
+      @for (g of groups; track g.id) {
+      <button type="button" [attr.aria-pressed]="selectedGroup() === g.id" (click)="selectGroup(g.id)">
+        {{ g.label }}
+      </button>
+      }
+    </div>
+    <p class="hint">{{ isKem()
+      ? 'NIST FIPS 203 Key Encapsulation Mechanism (quantum-safe shared secret exchange).'
+      : activeInfo().standard === 'FIPS 204'
+      ? 'NIST FIPS 204 Module-Lattice Digital Signature Algorithm.'
+      : 'NIST FIPS 205 Stateless Hash-Based Digital Signature Algorithm.' }}</p>
+
+    <h2>Parameter set</h2>
+    <div class="segmented" role="group" aria-label="Post-quantum parameter set">
+      @for (alg of groupAlgorithms(); track alg.id) {
+      <button type="button" [attr.aria-pressed]="selectedAlgorithm() === alg.id" (click)="selectAlgorithm(alg.id)">
+        {{ alg.label }}
+      </button>
+      }
+    </div>
+    <p class="hint">{{ activeInfo().description }}</p>
+
+    <div class="actions">
+      <button type="button" class="primary" (click)="generateKeyPair()" [disabled]="generating()">
+        {{ generating() ? 'Generating…' : 'Generate ' + activeInfo().label + ' key pair' }}
+      </button>
+    </div>
+
+    @if (isKem()) {
+    <div class="row field-top">
+      <h2>ML-KEM operations</h2>
+      @if (keyPair(); as pair) {
+      @if (pair.family === 'KEM') {
+      <button type="button" class="ghost small-btn" (click)="useGeneratedKeysForKem()">Use generated keys</button>
+      }
+      }
+    </div>
+    <div class="segmented" role="group" aria-label="KEM operation">
+      <button type="button" [attr.aria-pressed]="kemOp() === 'encapsulate'" (click)="kemOp.set('encapsulate')">
+        Encapsulate
+      </button>
+      <button type="button" [attr.aria-pressed]="kemOp() === 'decapsulate'" (click)="kemOp.set('decapsulate')">
+        Decapsulate
+      </button>
+    </div>
+
+    @if (kemOp() === 'encapsulate') {
+    <label class="field-label" for="pqc-kem-pub">Recipient public key (SPKI PEM)</label>
+    <textarea id="pqc-kem-pub" class="text-area mono-input" rows="4" [value]="kemPublicKeyPem()"
+      (input)="kemPublicKeyPem.set($any($event.target).value)" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+    <div class="actions single-action">
+      <button type="button" class="primary" (click)="runEncapsulate()"
+        [disabled]="opLoading() || !kemPublicKeyPem().trim()">
+        {{ opLoading() ? 'Encapsulating…' : 'Encapsulate shared secret' }}
+      </button>
+    </div>
+    } @else {
+    <label class="field-label" for="pqc-kem-priv">Recipient private key (PKCS#8 PEM)</label>
+    <textarea id="pqc-kem-priv" class="text-area mono-input" rows="4" [value]="kemPrivateKeyPem()"
+      (input)="kemPrivateKeyPem.set($any($event.target).value)" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+    <label class="field-label" for="pqc-kem-ct">Ciphertext (Base64URL)</label>
+    <textarea id="pqc-kem-ct" class="text-area mono-input" rows="3" [value]="kemCiphertextInput()"
+      (input)="kemCiphertextInput.set($any($event.target).value)"
+      placeholder="Paste encapsulated ciphertext..."></textarea>
+    <div class="actions single-action">
+      <button type="button" class="primary" (click)="runDecapsulate()"
+        [disabled]="opLoading() || !kemPrivateKeyPem().trim() || !kemCiphertextInput().trim()">
+        {{ opLoading() ? 'Decapsulating…' : 'Decapsulate shared secret' }}
+      </button>
+    </div>
+    }
+    } @else {
+    <div class="row field-top">
+      <h2>Signature operations</h2>
+      @if (keyPair(); as pair) {
+      @if (pair.family === 'SIGNATURE') {
+      <button type="button" class="ghost small-btn" (click)="useGeneratedKeysForSig()">Use generated keys</button>
+      }
+      }
+    </div>
+    <div class="segmented" role="group" aria-label="Signature operation">
+      <button type="button" [attr.aria-pressed]="sigOp() === 'sign'" (click)="sigOp.set('sign')">
+        Sign message
+      </button>
+      <button type="button" [attr.aria-pressed]="sigOp() === 'verify'" (click)="sigOp.set('verify')">
+        Verify signature
+      </button>
+    </div>
+
+    <label class="field-label" for="pqc-message">Message</label>
+    <textarea id="pqc-message" class="text-area mono-input" rows="3" [value]="messageInput()"
+      (input)="messageInput.set($any($event.target).value)"
+      placeholder="Enter payload or message to sign..."></textarea>
+
+    @if (sigOp() === 'sign') {
+    <label class="field-label" for="pqc-sig-priv">Private key (PKCS#8 PEM)</label>
+    <textarea id="pqc-sig-priv" class="text-area mono-input" rows="4" [value]="sigPrivateKeyPem()"
+      (input)="sigPrivateKeyPem.set($any($event.target).value)" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+    <div class="actions single-action">
+      <button type="button" class="primary" (click)="runSign()"
+        [disabled]="opLoading() || !sigPrivateKeyPem().trim() || !messageInput()">
+        {{ opLoading() ? 'Signing…' : 'Sign with ' + activeInfo().label }}
+      </button>
+    </div>
+    } @else {
+    <label class="field-label" for="pqc-sig-pub">Public key (SPKI PEM)</label>
+    <textarea id="pqc-sig-pub" class="text-area mono-input" rows="4" [value]="sigPublicKeyPem()"
+      (input)="sigPublicKeyPem.set($any($event.target).value)" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+    <label class="field-label" for="pqc-sig-val">Signature (Base64URL)</label>
+    <textarea id="pqc-sig-val" class="text-area mono-input" rows="3" [value]="signatureInput()"
+      (input)="signatureInput.set($any($event.target).value)" placeholder="Paste Base64URL signature..."></textarea>
+    <div class="actions single-action">
+      <button type="button" class="primary" (click)="runVerify()"
+        [disabled]="opLoading() || !sigPublicKeyPem().trim() || !messageInput() || !signatureInput().trim()">
+        {{ opLoading() ? 'Verifying…' : 'Verify PQC signature' }}
+      </button>
+    </div>
+    }
+    }
+
+    @if (opError()) {
+    <p class="alert-bad" role="alert">{{ opError() }}</p>
+    }
+  </section>
+
+  <section class="card output" aria-label="Post-quantum cryptographic output">
+    <div class="row">
+      <div class="title-with-badge">
+        <h2>{{ activeInfo().label }} key pair</h2>
+        <span class="pill">{{ activeInfo().family }}</span>
+      </div>
+      @if (keyPair()) {
+      <button type="button" class="ghost small-btn" (click)="revealed.set(!revealed())"
+        [attr.aria-pressed]="revealed()">
+        {{ revealed() ? 'Hide private key' : 'Reveal private key' }}
+      </button>
+      }
+    </div>
+
+    <div class="keybox pem-box" aria-live="polite" [attr.aria-busy]="generating()">
+      @if (keyError()) {
+      <div class="error" role="alert">
+        <p>{{ keyError() }}</p>
+      </div>
+      } @else if (generating()) {
+      <p class="muted">Generating {{ activeInfo().label }} key pair…</p>
+      } @else {
+      @if (keyPair(); as pair) {
+      <div class="pem-stack">
+        <div>
+          <div class="pem-head">
+            <span>Public key (SPKI · {{ pair.publicKeyBytes }} B)</span>
+            <button type="button" class="ghost small-btn"
+              (click)="copyText(pair.publicKeyPem, 'Public key copied')">Copy public</button>
+          </div>
+          <pre class="pem-pre">{{ pair.publicKeyPem }}</pre>
+        </div>
+        <div>
+          <div class="pem-head">
+            <span>Private key (PKCS#8 · {{ pair.privateKeyBytes }} B)</span>
+            <button type="button" class="ghost small-btn"
+              (click)="copyText(pair.privateKeyPem, 'Private key copied')">Copy private</button>
+          </div>
+          <pre class="pem-pre">{{ displayPrivatePem() }}</pre>
+        </div>
+      </div>
+      } @else {
+      <p class="muted">Click <strong>Generate {{ activeInfo().label }} key pair</strong> to create quantum-resistant
+        keys on the server.</p>
+      }
+      }
+    </div>
+
+    @if (keyPair(); as pair) {
+    <dl class="stats compact-stats">
+      <div>
+        <dt>Standard</dt>
+        <dd>{{ pair.standard }}</dd>
+      </div>
+      <div>
+        <dt>NIST level</dt>
+        <dd>Category {{ pair.nistLevel }}</dd>
+      </div>
+      <div>
+        <dt>Fingerprint (kid)</dt>
+        <dd class="mono-dd">{{ pair.fingerprint.slice(0, 18) }}…</dd>
+      </div>
+    </dl>
+
+    <div class="actions">
+      <button type="button" class="secondary" (click)="downloadPem('private')">Private .pem</button>
+      <button type="button" class="secondary" (click)="downloadPem('public')">Public .pem</button>
+      <button type="button" class="secondary" (click)="downloadEnv()">Download .env</button>
+    </div>
+    }
+
+    @if (isKem() && (kemEncapResult() || kemDecapResult())) {
+    <div class="pqc-op-section">
+      <div class="row">
+        <h2>KEM shared secret &amp; ciphertext</h2>
+        <button type="button" class="ghost small-btn" (click)="secretRevealed.set(!secretRevealed())">
+          {{ secretRevealed() ? 'Hide secret' : 'Reveal secret' }}
+        </button>
+      </div>
+
+      @if (kemEncapResult(); as enc) {
+      <div class="batch-item">
+        <div class="batch-head">
+          <span class="env-badge">Encapsulated ({{ enc.sharedSecretBytes }} B secret · {{ enc.ciphertextBytes }} B
+            ct)</span>
+          <div class="inline-field">
+            <button type="button" class="ghost small-btn"
+              (click)="copyText(enc.sharedSecret, 'Shared secret copied')">Copy secret</button>
+            <button type="button" class="ghost small-btn" (click)="copyText(enc.ciphertext, 'Ciphertext copied')">Copy
+              ciphertext</button>
+          </div>
+        </div>
+        <pre class="pem-pre">Secret: {{ maskSecret(enc.sharedSecret) }}</pre>
+      </div>
+      }
+
+      @if (kemDecapResult(); as dec) {
+      <div class="batch-item field-top">
+        <div class="batch-head">
+          <span class="env-badge">Decapsulated ({{ dec.sharedSecretBytes }} B secret)</span>
+          <button type="button" class="ghost small-btn"
+            (click)="copyText(dec.sharedSecret, 'Recovered secret copied')">Copy secret</button>
+        </div>
+        <pre class="pem-pre">Secret: {{ maskSecret(dec.sharedSecret) }}</pre>
+      </div>
+      }
+
+      @if (secretsMatch() !== null) {
+      <div class="verify-banner" [class.verify-ok]="secretsMatch()" [class.verify-bad]="!secretsMatch()">
+        <strong>{{ secretsMatch() ? 'Shared secrets match' : 'Shared secrets do not match' }}</strong>
+        <p>{{ secretsMatch()
+          ? 'Decapsulation recovered the exact 256-bit shared secret.'
+          : 'Ciphertext or private key did not match the encapsulated key.' }}</p>
+      </div>
+      }
+    </div>
+    }
+
+    @if (!isKem() && signResult(); as sig) {
+    <div class="pqc-op-section">
+      <div class="row">
+        <h2>Generated signature ({{ sig.signatureBytes }} bytes)</h2>
+        <div class="inline-field">
+          <button type="button" class="ghost small-btn"
+            (click)="copyText(sig.signature, 'Signature copied')">Copy</button>
+          <button type="button" class="ghost small-btn" (click)="sigOp.set('verify'); runVerify()">Verify now</button>
+        </div>
+      </div>
+      <div class="keybox pem-box">
+        <pre class="pem-pre">{{ sig.signature }}</pre>
+      </div>
+    </div>
+    }
+
+    @if (!isKem() && verifyResult(); as vr) {
+    <div class="verify-banner" [class.verify-ok]="vr.valid" [class.verify-bad]="!vr.valid">
+      <strong>{{ vr.valid ? 'Signature valid' : 'Signature invalid' }}</strong>
+      <p>{{ vr.message }}</p>
+    </div>
+    }
+  </section>
+</div>

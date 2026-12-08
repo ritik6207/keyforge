@@ -28,6 +28,10 @@ public enum FeaturePermission {
     STRENGTH_CHECKER(
             "Secret strength checker",
             "Analyze existing secrets for bit length and predictability.",
+            false),
+    POST_QUANTUM_CRYPTO(
+            "Post-quantum cryptography",
+            "Admin-controlled access to NIST PQC (ML-KEM, ML-DSA, SLH-DSA) keys, KEM, and signatures.",
             false);
 
     private final String label;

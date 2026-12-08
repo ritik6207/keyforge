@@ -78,13 +78,13 @@ class RbacAndAdminPanelTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
                 .andExpect(status().isForbidden());
 
-        // Admin logs in, searches by email, sees 1/6 feature access, ticks checkboxes & saves
+        // Admin logs in, searches by email, sees 1/7 feature access, ticks checkboxes & saves
         String adminLoginJson = mvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"admin@keyforge.local\",\"password\":\"Admin@12345\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.role").value("ADMIN"))
-                .andExpect(jsonPath("$.user.permissions.length()").value(6))
+                .andExpect(jsonPath("$.user.permissions.length()").value(7))
                 .andReturn().getResponse().getContentAsString();
 
         String adminToken = objectMapper.readTree(adminLoginJson).get("token").asString();
@@ -96,7 +96,7 @@ class RbacAndAdminPanelTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].email").value("alice@example.com"))
                 .andExpect(jsonPath("$[0].accessCount").value(1))
-                .andExpect(jsonPath("$[0].totalFeatures").value(6));
+                .andExpect(jsonPath("$[0].totalFeatures").value(7));
 
         mvc.perform(put("/api/v1/admin/users/{id}/permissions", aliceId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)

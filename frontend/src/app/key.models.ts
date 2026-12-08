@@ -7,7 +7,7 @@ export type SymmetricAlgorithm = 'HS256' | 'HS384' | 'HS512';
 export type JwtSigningAlgorithm = SymmetricAlgorithm | AsymmetricAlgorithm;
 export type SecretEncoding = 'UTF8' | 'BASE64URL';
 export type SnippetLanguage = 'java' | 'spring' | 'node' | 'python' | 'go';
-export type AppTab = 'generator' | 'jwt' | 'builder' | 'checker' | 'admin';
+export type AppTab = 'generator' | 'jwt' | 'builder' | 'checker' | 'pqc' | 'admin';
 export type Role = 'USER' | 'ADMIN';
 export type FeaturePermission =
   | 'SYMMETRIC_KEY'
@@ -15,7 +15,71 @@ export type FeaturePermission =
   | 'ASYMMETRIC_KEYPAIR'
   | 'JWT_DECODER_VERIFIER'
   | 'TEST_TOKEN_BUILDER'
-  | 'STRENGTH_CHECKER';
+  | 'STRENGTH_CHECKER'
+  | 'POST_QUANTUM_CRYPTO';
+
+export type PqcFamily = 'KEM' | 'SIGNATURE';
+export type PqcStandardGroup = 'ML-KEM' | 'ML-DSA' | 'SLH-DSA';
+export type PqcAlgorithm =
+  | 'ML_KEM_512'
+  | 'ML_KEM_768'
+  | 'ML_KEM_1024'
+  | 'ML_DSA_44'
+  | 'ML_DSA_65'
+  | 'ML_DSA_87'
+  | 'SLH_DSA_SHA2_128F'
+  | 'SLH_DSA_SHA2_192F'
+  | 'SLH_DSA_SHA2_256F';
+
+export interface PqcAlgorithmInfo {
+  id: PqcAlgorithm;
+  label: string;
+  group: PqcStandardGroup;
+  family: PqcFamily;
+  standard: string;
+  nistLevel: number;
+  description: string;
+}
+
+export interface PqcKeyPairResult {
+  algorithm: PqcAlgorithm;
+  label: string;
+  family: PqcFamily;
+  standard: string;
+  nistLevel: number;
+  privateKeyPem: string;
+  publicKeyPem: string;
+  publicKeyBytes: number;
+  privateKeyBytes: number;
+  fingerprint: string;
+}
+
+export interface KemEncapsulationResult {
+  algorithm: PqcAlgorithm;
+  sharedSecret: string;
+  ciphertext: string;
+  sharedSecretBytes: number;
+  ciphertextBytes: number;
+}
+
+export interface KemDecapsulationResult {
+  algorithm: PqcAlgorithm;
+  sharedSecret: string;
+  sharedSecretBytes: number;
+}
+
+export interface PqcSignatureResult {
+  algorithm: PqcAlgorithm;
+  signature: string;
+  signatureBytes: number;
+}
+
+export interface PqcVerifyResult {
+  valid: boolean;
+  algorithm: PqcAlgorithm;
+  label: string;
+  message: string;
+}
 
 export interface UserProfile {
   id: number;
@@ -150,6 +214,18 @@ export const ASYMMETRIC_ALGORITHMS: {
 }[] = [
   { id: 'RS256', label: 'RS256 (RSA)', hint: 'RSA PKCS#1 v1.5 with SHA-256. Widely supported across identity providers.', sizes: [2048, 3072, 4096] },
   { id: 'ES256', label: 'ES256 (ECDSA P-256)', hint: 'Compact elliptic-curve P-256 keys and fast SHA-256 signatures.', sizes: [256] },
+];
+
+export const PQC_ALGORITHMS: PqcAlgorithmInfo[] = [
+  { id: 'ML_KEM_512', label: 'ML-KEM-512', group: 'ML-KEM', family: 'KEM', standard: 'FIPS 203', nistLevel: 1, description: 'Module-Lattice Key Encapsulation (128-bit quantum security level).' },
+  { id: 'ML_KEM_768', label: 'ML-KEM-768', group: 'ML-KEM', family: 'KEM', standard: 'FIPS 203', nistLevel: 3, description: 'Module-Lattice Key Encapsulation (192-bit quantum security level, recommended).' },
+  { id: 'ML_KEM_1024', label: 'ML-KEM-1024', group: 'ML-KEM', family: 'KEM', standard: 'FIPS 203', nistLevel: 5, description: 'Module-Lattice Key Encapsulation (256-bit quantum security level).' },
+  { id: 'ML_DSA_44', label: 'ML-DSA-44', group: 'ML-DSA', family: 'SIGNATURE', standard: 'FIPS 204', nistLevel: 2, description: 'Module-Lattice Digital Signature (NIST security level 2).' },
+  { id: 'ML_DSA_65', label: 'ML-DSA-65', group: 'ML-DSA', family: 'SIGNATURE', standard: 'FIPS 204', nistLevel: 3, description: 'Module-Lattice Digital Signature (NIST security level 3, recommended).' },
+  { id: 'ML_DSA_87', label: 'ML-DSA-87', group: 'ML-DSA', family: 'SIGNATURE', standard: 'FIPS 204', nistLevel: 5, description: 'Module-Lattice Digital Signature (NIST security level 5).' },
+  { id: 'SLH_DSA_SHA2_128F', label: 'SLH-DSA-SHA2-128f', group: 'SLH-DSA', family: 'SIGNATURE', standard: 'FIPS 205', nistLevel: 1, description: 'Stateless Hash-Based Signature using SHA-2 (level 1, fast variant).' },
+  { id: 'SLH_DSA_SHA2_192F', label: 'SLH-DSA-SHA2-192f', group: 'SLH-DSA', family: 'SIGNATURE', standard: 'FIPS 205', nistLevel: 3, description: 'Stateless Hash-Based Signature using SHA-2 (level 3, fast variant).' },
+  { id: 'SLH_DSA_SHA2_256F', label: 'SLH-DSA-SHA2-256f', group: 'SLH-DSA', family: 'SIGNATURE', standard: 'FIPS 205', nistLevel: 5, description: 'Stateless Hash-Based Signature using SHA-2 (level 5, fast variant).' },
 ];
 
 export const SNIPPET_LANGUAGES: { id: SnippetLanguage; label: string }[] = [

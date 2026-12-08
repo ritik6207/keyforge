@@ -152,7 +152,7 @@ public final class JwtToolbox {
         return KeyFactory.getInstance(algorithm.keyAlgorithm()).generatePrivate(new PKCS8EncodedKeySpec(der));
     }
 
-    private static byte[] decodePem(String pem, String expectedHeader) {
+    static byte[] decodePem(String pem, String expectedHeader) {
         String normalized = pem.replace("\r\n", "\n").trim();
         String begin = "-----BEGIN " + expectedHeader + "-----";
         String end = "-----END " + expectedHeader + "-----";

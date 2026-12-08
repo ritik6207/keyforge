@@ -45,6 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/keys/analyze").hasAuthority("PERM_STRENGTH_CHECKER")
                         .requestMatchers("/api/v1/jwt/decode", "/api/v1/jwt/verify").hasAuthority("PERM_JWT_DECODER_VERIFIER")
                         .requestMatchers("/api/v1/jwt/sign").hasAuthority("PERM_TEST_TOKEN_BUILDER")
+                        .requestMatchers("/api/v1/pqc/**").hasAuthority("PERM_POST_QUANTUM_CRYPTO")
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex

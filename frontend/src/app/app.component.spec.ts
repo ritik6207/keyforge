@@ -8,6 +8,7 @@ import { AuthGateComponent } from './features/auth/auth-gate.component';
 import { CodeSnippetsComponent } from './features/code-snippets/code-snippets.component';
 import { JwtToolsComponent } from './features/jwt-tools/jwt-tools.component';
 import { KeyGeneratorComponent } from './features/key-generator/key-generator.component';
+import { PqcWorkbenchComponent } from './features/pqc-workbench/pqc-workbench.component';
 import { StrengthCheckerComponent } from './features/strength-checker/strength-checker.component';
 import { TokenBuilderComponent } from './features/token-builder/token-builder.component';
 import { JwtService } from './jwt.service';
@@ -47,6 +48,7 @@ describe('KeyForge', () => {
           'JWT_DECODER_VERIFIER',
           'TEST_TOKEN_BUILDER',
           'STRENGTH_CHECKER',
+          'POST_QUANTUM_CRYPTO',
         ],
       },
     });
@@ -401,5 +403,92 @@ describe('KeyForge', () => {
     fixture.detectChanges();
     expect(input.type).toBe('text');
     expect(eyeBtn.getAttribute('aria-label')).toBe('Hide password');
+  });
+
+  it('shows Post-Quantum tab for ADMIN and enabled USER, and hides it for default USER', () => {
+    const adminApp = TestBed.createComponent(AppComponent);
+    adminApp.detectChanges();
+    http.expectOne('/api/v1/auth/me').flush(auth.currentUser()!);
+    expect(adminApp.componentInstance.visibleTabs().map(t => t.id)).toContain('pqc');
+
+    auth.applySession({
+      token: 'user-token',
+      user: {
+        id: 2,
+        email: 'user@keyforge.local',
+        role: 'USER',
+        permissions: ['SYMMETRIC_KEY', 'POST_QUANTUM_CRYPTO'],
+      },
+    });
+    const enabledUserApp = TestBed.createComponent(AppComponent);
+    enabledUserApp.detectChanges();
+    http.expectOne('/api/v1/auth/me').flush(auth.currentUser()!);
+    expect(enabledUserApp.componentInstance.visibleTabs().map(t => t.id)).toEqual(['generator', 'pqc']);
+  });
+
+  it('generates PQC key pairs and runs KEM and signature flows in PqcWorkbenchComponent', () => {
+    const fixture = TestBed.createComponent(PqcWorkbenchComponent);
+    const pqc = fixture.componentInstance;
+    fixture.detectChanges();
+
+    pqc.generateKeyPair();
+    http.expectOne('/api/v1/pqc/keypairs').flush({
+      algorithm: 'ML_KEM_768',
+      label: 'ML-KEM-768',
+      family: 'KEM',
+      standard: 'FIPS 203',
+      nistLevel: 3,
+      privateKeyPem: '-----BEGIN PRIVATE KEY-----\nPRIV\n-----END PRIVATE KEY-----',
+      publicKeyPem: '-----BEGIN PUBLIC KEY-----\nPUB\n-----END PUBLIC KEY-----',
+      publicKeyBytes: 1184,
+      privateKeyBytes: 2400,
+      fingerprint: 'pqc-kid-123',
+    });
+
+    pqc.runEncapsulate();
+    http.expectOne('/api/v1/pqc/kem/encapsulate').flush({
+      algorithm: 'ML_KEM_768',
+      sharedSecret: 'secret-b64url',
+      ciphertext: 'ct-b64url',
+      sharedSecretBytes: 32,
+      ciphertextBytes: 1088,
+    });
+    pqc.runDecapsulate();
+    http.expectOne('/api/v1/pqc/kem/decapsulate').flush({
+      algorithm: 'ML_KEM_768',
+      sharedSecret: 'secret-b64url',
+      sharedSecretBytes: 32,
+    });
+    expect(pqc.secretsMatch()).toBeTrue();
+
+    pqc.selectGroup('ML-DSA');
+    expect(pqc.selectedAlgorithm()).toBe('ML_DSA_65');
+    pqc.generateKeyPair();
+    http.expectOne('/api/v1/pqc/keypairs').flush({
+      algorithm: 'ML_DSA_65',
+      label: 'ML-DSA-65',
+      family: 'SIGNATURE',
+      standard: 'FIPS 204',
+      nistLevel: 3,
+      privateKeyPem: '-----BEGIN PRIVATE KEY-----\nDSA_PRIV\n-----END PRIVATE KEY-----',
+      publicKeyPem: '-----BEGIN PUBLIC KEY-----\nDSA_PUB\n-----END PUBLIC KEY-----',
+      publicKeyBytes: 1952,
+      privateKeyBytes: 4032,
+      fingerprint: 'dsa-kid-456',
+    });
+    pqc.runSign();
+    http.expectOne('/api/v1/pqc/sign').flush({
+      algorithm: 'ML_DSA_65',
+      signature: 'sig-b64url',
+      signatureBytes: 3309,
+    });
+    pqc.runVerify();
+    http.expectOne('/api/v1/pqc/verify').flush({
+      valid: true,
+      algorithm: 'ML_DSA_65',
+      label: 'ML-DSA-65',
+      message: 'Post-quantum signature verified with ML-DSA-65.',
+    });
+    expect(pqc.verifyResult()?.valid).toBeTrue();
   });
 });
